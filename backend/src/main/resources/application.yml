@@ -1,0 +1,56 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: distributed-job-scheduler
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:job_scheduler}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: ${DB_USER:scheduler_user}
+    password: ${DB_PASSWORD:scheduler_pass}
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+  jpa:
+    hibernate:
+      ddl-auto: validate      # schema.sql is the source of truth; JPA only validates
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc.batch_size: 50
+        format_sql: false
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+
+# ---- Application-specific configuration ----
+scheduler:
+  jwt:
+    secret: ${JWT_SECRET:change-this-super-secret-key-min-256-bits-for-hs256-signing}
+    expiration-ms: 86400000        # 24h
+  worker:
+    poll-interval-ms: 1000         # how often the in-process dispatcher polls queues
+    heartbeat-interval-ms: 5000
+    heartbeat-timeout-ms: 20000    # worker considered dead after this
+    default-concurrency: 4
+    thread-pool-size: 16
+  scheduling:
+    tick-interval-ms: 1000         # promotes delayed/scheduled/cron jobs to Queued
+  retry:
+    default-max-attempts: 3
+    default-strategy: EXPONENTIAL
+    default-base-delay-ms: 2000
+    default-max-delay-ms: 300000
+
+logging:
+  level:
+    com.scheduler: INFO
+    org.springframework.web: WARN
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,prometheus
